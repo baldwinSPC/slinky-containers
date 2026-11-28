@@ -3,14 +3,17 @@
 #
 # Checks what clustermax_audit adds to login_gpu_pyxis: jq and python 3.11, the
 # ClusterMAX tree at the pinned commit with its audit entry point and Slurm
-# collector, ClusterMAX's LICENSE at the pinned sha256, the image's command, and
-# that the wrapper refuses to run outside a Slurm allocation. test-login.sh
-# checks the login underneath.
+# collector, ClusterMAX's LICENSE at the pinned sha256, the image's command,
+# that the wrapper refuses to run outside a Slurm allocation, and that a denied
+# kubectl auth can-i probe leaves the Kubernetes collector's JSON parseable
+# (clustermax-denied-auth.sh). test-login.sh checks the login underneath.
 #
 # Prints PASS <id> or FAIL <id> for every assertion and then the counts. Exits 0
 # only when every planned assertion ran and passed.
 
 set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
 	cat <<EOF
@@ -95,7 +98,7 @@ run_in() {
 	docker run --rm --platform "$PLATFORM" --entrypoint bash "$ref" -c "$1" 2>&1 || true
 }
 
-PLANNED=7
+PLANNED=8
 EXECUTED=0
 PASSED=0
 FAILED=0
@@ -172,6 +175,12 @@ if [[ $rc == 2 ]] && grep -qF "clustermax-audit runs as a Slurm step" <<<"$refus
 else
 	fail "wrapper/refuses" "exit $rc outside an allocation, want 2 and the usage line"
 fi
+
+# kubectl prints "no" and exits 1 on a denial. The collector must still hand jq
+# one parseable entry per probe, or the audit stops before writing its values.
+denied="$(run_in "$IMAGE_REF" "$(cat "$HERE/clustermax-denied-auth.sh")")"
+echo "$denied" | sed 's/^/denied auth probe: /'
+check "harness/denied-auth" "$denied" "auth-json: ok"
 
 echo "executed=$EXECUTED planned=$PLANNED passed=$PASSED failed=$FAILED"
 if ((EXECUTED != PLANNED)); then
