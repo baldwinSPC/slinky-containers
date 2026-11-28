@@ -66,9 +66,11 @@ target "login_gpu_pyxis" {
 
 target "clustermax_audit" {
   args = {
-    # SemiAnalysisAI/ClusterMAX, branch master, 2026-09-30. Its LICENSE is
-    # Apache-2.0, "Copyright 2025 SemiAnalysis", the same file as at tag v0.2.1.
-    CLUSTERMAX_COMMIT = "1492ac5e4ac992ae436f062cc51a340d61672ca3"
+    # SemiAnalysisAI/ClusterMAX, branch master, 2026-10-22: upstream PR #74,
+    # which keeps a denied kubectl auth can-i answer on one line so the
+    # Kubernetes collector's JSON parses. Its LICENSE is Apache-2.0, "Copyright
+    # 2025 SemiAnalysis", the same file as at 1492ac5e and tag v0.2.1.
+    CLUSTERMAX_COMMIT = "6bb6d83a900a80bde09ff7dd24b45016eda05397"
     CLUSTERMAX_LICENSE_SHA256 = "68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc"
   }
   labels = merge(_fork_labels, {

@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # SPDX-License-Identifier: Apache-2.0
 #
-# clustermax_audit: login_gpu_pyxis plus jq, python 3.11 and the audit scripts of
-# SemiAnalysisAI/ClusterMAX at a pinned commit, run as a Slurm step through
-# pyxis:
+# clustermax_audit: login_gpu_pyxis plus jq, python 3.11 with PyYAML and the
+# audit scripts of SemiAnalysisAI/ClusterMAX at a pinned commit, run as a Slurm
+# step through pyxis:
 #   salloc ... srun --overlap --container-image=<this image> \
 #     --container-mounts=/run/slurm clustermax-audit
 
@@ -43,14 +43,16 @@ EOR
 RUN --mount=type=cache,target=/var/cache/dnf,sharing=locked <<EOR
 # Install the audit's tools. The audit's checks need python 3.10 or later and
 # the image's python3 is 3.9, which dnf itself runs on, so python3.11 goes in
-# its own directory ahead of it on PATH.
+# its own directory ahead of it on PATH. The Kubernetes scheduling check imports
+# yaml.
 set -xeuo pipefail
-dnf -q -y install --setopt='install_weak_deps=False' jq python3.11
+dnf -q -y install --setopt='install_weak_deps=False' jq python3.11 python3.11-pyyaml
 mkdir -p /opt/clustermax-python/bin
 ln -s /usr/bin/python3.11 /opt/clustermax-python/bin/python3
 ln -s /usr/bin/python3.11 /opt/clustermax-python/bin/python
 jq --version
 PATH=/opt/clustermax-python/bin:${PATH} python3 --version
+PATH=/opt/clustermax-python/bin:${PATH} python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
 EOR
 
 ENV PATH="/opt/clustermax-python/bin:${PATH}"
