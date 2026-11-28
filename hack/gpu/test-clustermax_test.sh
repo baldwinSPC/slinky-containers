@@ -14,7 +14,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-COMMIT=1492ac5e4ac992ae436f062cc51a340d61672ca3
+COMMIT=6bb6d83a900a80bde09ff7dd24b45016eda05397
 SHA=68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc
 
 mkdir -p "$work/bin"
