@@ -17,9 +17,9 @@ linux/amd64. The published `ghcr.io/slinkyproject/slurmd` images carry neither.
 with pyxis, so `srun --container-image` works from it and `srun --mpi=pmix`
 finds `mpi_pmix`. All three carry the NCCL runtime library, and in
 `login_gpu_pyxis` a login shell's `module avail` lists an `nccl` module for it.
-`clustermax_audit` is `login_gpu_pyxis` plus `jq`, `python3` and the audit
-scripts of SemiAnalysisAI/ClusterMAX, so the ClusterMAX Slurm audit runs as a
-Slurm step through pyxis. See [ClusterMAX](#clustermax) below.
+`clustermax_audit` is `login_gpu_pyxis` plus `jq`, `python3`, PyYAML and the
+audit scripts of SemiAnalysisAI/ClusterMAX, so the ClusterMAX Slurm audit runs
+as a Slurm step through pyxis. See [ClusterMAX](#clustermax) below.
 
 `slurmd_gpu` and `slurmd_gpu_pyxis` carry LBNL Node Health Check (NHC) for
 Slurm's `HealthCheckProgram`.
@@ -141,7 +141,7 @@ carries what upstream's `sackd` and `login` stages install: kubectl from
 
 `clustermax_audit` carries the tree of
 [SemiAnalysisAI/ClusterMAX](https://github.com/SemiAnalysisAI/ClusterMAX) at
-commit `1492ac5e4ac992ae436f062cc51a340d61672ca3` (branch `master`, 2026-09-30)
+commit `6bb6d83a900a80bde09ff7dd24b45016eda05397` (branch `master`, 2026-10-22)
 under `/opt/clustermax/`, unmodified, and the wrapper
 `/usr/local/bin/clustermax-audit` from this repository, which runs the audit's
 `cmax/scripts/1-audit/run.sh` and prints its `audit.values.json` last.
@@ -149,14 +149,16 @@ under `/opt/clustermax/`, unmodified, and the wrapper
 ClusterMAX is Copyright 2025 SemiAnalysis and licensed under the Apache License,
 Version 2.0. Its `LICENSE` was read at that commit: sha256
 `68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc`, the same
-file as at tag `v0.2.1`. The build refuses a tree whose `LICENSE` has any other
-checksum, and the image carries it at `/usr/share/licenses/clustermax/LICENSE`,
-with the commit in `COMMIT` beside it. ClusterMAX has no `NOTICE` file at that
-commit.
+file as at commit `1492ac5e` and tag `v0.2.1`. The build refuses a tree whose
+`LICENSE` has any other checksum, and the image carries it at
+`/usr/share/licenses/clustermax/LICENSE`, with the commit in `COMMIT` beside it.
+ClusterMAX has no `NOTICE` file at that commit.
 
-The audit's Python scripts import only the standard library. The image does not
-install the `cmax` command-line package or its dependencies. `jq` (MIT) and
-`python3` (PSF-2.0) are Rocky Linux packages, listed in the SBOM with the rest.
+The audit's Python scripts import the standard library and PyYAML. The image
+does not install the `cmax` command-line package or its other dependency,
+prompt-toolkit. `jq` (MIT), `python3` (PSF-2.0) and `python3.11-pyyaml` (MIT,
+its `LICENSE` read in the 6.0-1.el9 package) are Rocky Linux packages, listed in
+the SBOM with the rest.
 
 These are used at build time only and are not in the images:
 
