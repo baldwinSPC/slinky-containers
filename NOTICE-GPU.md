@@ -17,7 +17,7 @@ linux/amd64. The published `ghcr.io/slinkyproject/slurmd` images carry neither.
 with pyxis, so `srun --container-image` works from it and `srun --mpi=pmix`
 finds `mpi_pmix`. All three carry the NCCL runtime library, and in
 `login_gpu_pyxis` a login shell's `module avail` lists an `nccl` module for it.
-`clustermax_audit` is `login_gpu_pyxis` plus `jq`, `python3`, PyYAML and the
+`clustermax_audit` is `login_gpu_pyxis` plus jq 1.8.2, `python3`, PyYAML and the
 audit scripts of SemiAnalysisAI/ClusterMAX, so the ClusterMAX Slurm audit runs
 as a Slurm step through pyxis. See [ClusterMAX](#clustermax) below.
 
@@ -156,9 +156,37 @@ ClusterMAX has no `NOTICE` file at that commit.
 
 The audit's Python scripts import the standard library and PyYAML. The image
 does not install the `cmax` command-line package or its other dependency,
-prompt-toolkit. `jq` (MIT), `python3` (PSF-2.0) and `python3.11-pyyaml` (MIT,
-its `LICENSE` read in the 6.0-1.el9 package) are Rocky Linux packages, listed in
-the SBOM with the rest.
+prompt-toolkit. `python3` (PSF-2.0) and `python3.11-pyyaml` (MIT, its `LICENSE`
+read in the 6.0-1.el9 package) are Rocky Linux packages, listed in the SBOM with
+the rest.
+
+### jq
+
+The Kubernetes collector binds `jq --arg label`, which jq accepts from 1.7, and
+Rocky Linux 9's jq is 1.6. So `clustermax_audit` carries jq 1.8.2 at
+`/usr/local/bin/jq`, built from the release tarball `jq-1.8.2.tar.gz` of
+[jqlang/jq](https://github.com/jqlang/jq) (sha256
+`71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af`), unmodified,
+configured with `--disable-decnum --with-oniguruma=builtin`. It is not an RPM, so
+the SBOM does not list it.
+
+jq's `COPYING` was read at tag `jq-1.8.2` (sha256
+`ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74`, the same
+file as at `jq-1.8.1`), and the build refuses a tarball or a `COPYING` with any
+other checksum.
+
+- jq itself is MIT, Copyright (C) 2012 Stephen Dolan.
+- The binary also carries David M. Gay's `dtoa.c` and `g_fmt.c` under their own
+  permissive notice, as Rocky's jq 1.6 does.
+- It carries Heimdal code under the BSD-3-Clause licence (Kungliga Tekniska
+  Högskolan) and NetBSD's `strptime` under the BSD-2-Clause licence.
+- It carries Oniguruma, built in, under the BSD-2-Clause licence.
+- `--disable-decnum` leaves out decNumber, which is under the ICU License.
+- jq's documentation (CC BY 3.0) and its website's Bootstrap are not part of the
+  binary.
+
+The image carries jq's `COPYING` at `/usr/share/licenses/jq/COPYING` and
+Oniguruma's at `/usr/share/licenses/jq/oniguruma.COPYING`.
 
 These are used at build time only and are not in the images:
 
