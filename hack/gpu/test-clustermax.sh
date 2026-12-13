@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Checks what clustermax_audit adds to login_gpu_pyxis: jq and python 3.11, the
-# ClusterMAX tree at the pinned commit with its audit entry point and Slurm
-# collector, ClusterMAX's LICENSE at the pinned sha256, the image's command,
-# that the wrapper refuses to run outside a Slurm allocation, and that a denied
-# kubectl auth can-i probe leaves the Kubernetes collector's JSON parseable
-# (clustermax-denied-auth.sh). test-login.sh checks the login underneath.
+# Checks what clustermax_audit adds to login_gpu_pyxis: jq 1.8.2 without
+# decNumber and its licences, python 3.11, the ClusterMAX tree at the pinned
+# commit with its audit entry point and Slurm collector, ClusterMAX's LICENSE at
+# the pinned sha256, the image's command, that the wrapper refuses to run outside
+# a Slurm allocation, that a denied kubectl auth can-i probe leaves the
+# Kubernetes collector's JSON parseable (clustermax-denied-auth.sh), and that the
+# collector's GPU label lookup runs under the image's jq
+# (clustermax-gpu-label.sh). test-login.sh checks the login underneath.
 #
 # Prints PASS <id> or FAIL <id> for every assertion and then the counts. Exits 0
 # only when every planned assertion ran and passed.
@@ -98,7 +100,7 @@ run_in() {
 	docker run --rm --platform "$PLATFORM" --entrypoint bash "$ref" -c "$1" 2>&1 || true
 }
 
-PLANNED=8
+PLANNED=10
 EXECUTED=0
 PASSED=0
 FAILED=0
@@ -133,9 +135,10 @@ IMAGE_REF="$(platform_ref "$IMAGE")"
 echo "image:    $IMAGE"
 echo "run as:   $IMAGE_REF ($PLATFORM)"
 
-tools="$(run_in "$IMAGE_REF" 'echo "jq: $(jq --version)"; echo "python3: $(python3 --version 2>&1)"')"
+tools="$(run_in "$IMAGE_REF" 'echo "jq: $(jq --version)"; echo "decnum: $(jq -n have_decnum 2>&1)"; echo "python3: $(python3 --version 2>&1)"')"
 echo "$tools" | sed 's/^/tools: /'
-check "tools/jq" "$tools" "jq: jq-1."
+# The build leaves out decNumber, which is under the ICU License.
+check "tools/jq" "$tools" "jq: jq-1.8.2" "decnum: false"
 check "tools/python3" "$tools" "python3: Python 3.11."
 
 tree="$(run_in "$IMAGE_REF" '
@@ -154,6 +157,13 @@ licence="$(run_in "$IMAGE_REF" 'sha256sum /usr/share/licenses/clustermax/LICENSE
 echo "$licence" | sed 's/^/licence: /'
 check "licence/clustermax" "$licence" \
 	"$LICENCE_SHA256  /usr/share/licenses/clustermax/LICENSE" "$LICENCE_SHA256  /opt/clustermax/LICENSE"
+
+# jq's COPYING as read at jq-1.8.2, and Oniguruma's licence, built into jq.
+jq_licence="$(run_in "$IMAGE_REF" 'sha256sum /usr/share/licenses/jq/COPYING; [ -s /usr/share/licenses/jq/oniguruma.COPYING ] && echo "have oniguruma.COPYING"')"
+echo "$jq_licence" | sed 's/^/jq licence: /'
+check "licence/jq" "$jq_licence" \
+	"ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74  /usr/share/licenses/jq/COPYING" \
+	"have oniguruma.COPYING"
 
 pull "$IMAGE_REF"
 cmd="$(docker image inspect --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}}' "$IMAGE_REF" 2>&1 || true)"
@@ -181,6 +191,13 @@ fi
 denied="$(run_in "$IMAGE_REF" "$(cat "$HERE/clustermax-denied-auth.sh")")"
 echo "$denied" | sed 's/^/denied auth probe: /'
 check "harness/denied-auth" "$denied" "auth-json: ok"
+
+# The collector's GPU inventory looks node labels up with jq --arg label, which
+# jq 1.6 rejects as a syntax error, and the audit then stops before writing its
+# values.
+gpu_label="$(run_in "$IMAGE_REF" "$(cat "$HERE/clustermax-gpu-label.sh")")"
+echo "$gpu_label" | sed 's/^/gpu label: /'
+check "harness/gpu-label" "$gpu_label" "gpu-label: ok"
 
 echo "executed=$EXECUTED planned=$PLANNED passed=$PASSED failed=$FAILED"
 if ((EXECUTED != PLANNED)); then

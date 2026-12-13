@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # SPDX-License-Identifier: Apache-2.0
 #
-# clustermax_audit: login_gpu_pyxis plus jq, python 3.11 with PyYAML and the
+# clustermax_audit: login_gpu_pyxis plus jq 1.8, python 3.11 with PyYAML and the
 # audit scripts of SemiAnalysisAI/ClusterMAX at a pinned commit, run as a Slurm
 # step through pyxis:
 #   salloc ... srun --overlap --container-image=<this image> \
@@ -12,9 +12,52 @@
 ARG CLUSTERMAX_COMMIT=""
 ARG CLUSTERMAX_LICENSE_SHA256=""
 
+# jq from its release tarball. The Kubernetes collector binds `jq --arg label`,
+# which jq accepts from 1.7 (jqlang/jq#2681); Rocky Linux 9's jq is 1.6. The
+# build refuses a tarball or a COPYING with a different sha256, so a new version
+# has its licence read again.
+ARG JQ_VERSION=1.8.2
+ARG JQ_SHA256=71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af
+ARG JQ_COPYING_SHA256=ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74
+
 ################################################################################
 # Replaced by a named build context: login_gpu_pyxis.
 FROM scratch AS login_gpu_pyxis
+
+################################################################################
+FROM login_gpu_pyxis AS jq
+
+SHELL ["bash", "-c"]
+
+ARG JQ_VERSION
+ARG JQ_SHA256
+ARG JQ_COPYING_SHA256
+
+USER root
+WORKDIR /tmp/
+
+ADD "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-${JQ_VERSION}.tar.gz" /tmp/jq.tar.gz
+
+RUN --mount=type=cache,target=/var/cache/dnf,sharing=locked <<EOR
+# Build jq without decNumber (ICU License). The binary carries jq (MIT), David
+# M. Gay's dtoa.c and g_fmt.c (as Rocky's jq 1.6 does), Heimdal code
+# (BSD-3-Clause), NetBSD's strptime (BSD-2-Clause) and Oniguruma (BSD-2-Clause).
+set -xeuo pipefail
+echo "${JQ_SHA256}  /tmp/jq.tar.gz" | sha256sum --check --strict
+dnf -q -y install --setopt='install_weak_deps=False' gcc make tar gzip
+tar -xzf /tmp/jq.tar.gz -C /tmp/
+cd "/tmp/jq-${JQ_VERSION}"
+echo "${JQ_COPYING_SHA256}  COPYING" | sha256sum --check --strict
+test -f vendor/oniguruma/COPYING
+./configure --prefix=/opt/jq --disable-decnum --with-oniguruma=builtin \
+  --disable-docs --disable-shared --enable-static
+make -j"$(nproc)"
+make install
+mkdir -p /opt/jq/licenses
+cp COPYING /opt/jq/licenses/COPYING
+cp vendor/oniguruma/COPYING /opt/jq/licenses/oniguruma.COPYING
+/opt/jq/bin/jq --version
+EOR
 
 ################################################################################
 FROM login_gpu_pyxis AS clustermax-audit
@@ -40,17 +83,23 @@ if [[ ! ${CLUSTERMAX_LICENSE_SHA256} =~ ^[0-9a-f]{64}$ ]]; then
 fi
 EOR
 
+COPY --from=jq /opt/jq/bin/jq /usr/local/bin/jq
+COPY --from=jq /opt/jq/licenses/ /usr/share/licenses/jq/
+
 RUN --mount=type=cache,target=/var/cache/dnf,sharing=locked <<EOR
 # Install the audit's tools. The audit's checks need python 3.10 or later and
 # the image's python3 is 3.9, which dnf itself runs on, so python3.11 goes in
 # its own directory ahead of it on PATH. The Kubernetes scheduling check imports
 # yaml.
 set -xeuo pipefail
-dnf -q -y install --setopt='install_weak_deps=False' jq python3.11 python3.11-pyyaml
+dnf -q -y install --setopt='install_weak_deps=False' python3.11 python3.11-pyyaml
 mkdir -p /opt/clustermax-python/bin
 ln -s /usr/bin/python3.11 /opt/clustermax-python/bin/python3
 ln -s /usr/bin/python3.11 /opt/clustermax-python/bin/python
+test "$(command -v jq)" = /usr/local/bin/jq
 jq --version
+test "$(jq -n --arg label ok '$label')" = '"ok"'
+test "$(jq -n have_decnum)" = false
 PATH=/opt/clustermax-python/bin:${PATH} python3 --version
 PATH=/opt/clustermax-python/bin:${PATH} python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
 EOR

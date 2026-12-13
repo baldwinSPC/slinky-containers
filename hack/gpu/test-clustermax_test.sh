@@ -3,9 +3,11 @@
 #
 # Checks test-clustermax.sh's verdicts against a stub docker. An image with
 # everything passes every check. Then one thing at a time goes wrong: jq is
-# missing, python3 is missing, run.sh is missing, the tree is another commit,
-# the LICENSE differs, the image keeps the login's entrypoint, the wrapper runs
-# outside an allocation, and a denied auth probe breaks the collector's JSON.
+# missing, is Rocky's 1.6 or has decNumber, python3 is missing, run.sh is
+# missing, the tree is another commit, the LICENSE differs, jq's licence is
+# missing, the image keeps the login's entrypoint, the wrapper runs outside an
+# allocation, a denied auth probe breaks the collector's JSON, and the
+# collector's GPU label lookup does not compile.
 # Each must fail exactly its own checks, and every planned check must still run.
 
 set -euo pipefail
@@ -20,11 +22,12 @@ SHA=68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc
 mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<EOF
 #!/usr/bin/env bash
-# Answers the docker calls test-clustermax.sh makes. NO_JQ, NO_PYTHON and
-# NO_RUN leave that out of the image, OTHER_COMMIT and OTHER_LICENCE change
-# what the image carries, LOGIN_ENTRYPOINT keeps the login's entrypoint,
-# NO_REFUSAL lets the wrapper run outside an allocation, and DENIED_AUTH_BREAKS
-# answers the denied auth probe the way ClusterMAX 1492ac5e does.
+# Answers the docker calls test-clustermax.sh makes. NO_JQ, NO_PYTHON, NO_RUN
+# and NO_JQ_LICENCE leave that out of the image, OLD_JQ, DECNUM, OTHER_COMMIT
+# and OTHER_LICENCE change what the image carries, LOGIN_ENTRYPOINT keeps the
+# login's entrypoint, NO_REFUSAL lets the wrapper run outside an allocation,
+# DENIED_AUTH_BREAKS answers the denied auth probe the way ClusterMAX 1492ac5e
+# does, and GPU_LABEL_BREAKS answers the GPU label lookup the way jq 1.6 does.
 if [[ \$1 == image && \$2 == inspect ]]; then
 	if [[ \$3 == --format ]]; then
 		if [[ -n \${LOGIN_ENTRYPOINT:-} ]]; then
@@ -48,12 +51,27 @@ case "\$*" in
 		echo "auth-json: ok"
 	fi
 	;;
+*"primary_gpu_label"*)
+	if [[ -n \${GPU_LABEL_BREAKS:-} ]]; then
+		echo "gpu-label: primary_gpu_label exited 3: jq: error: syntax error, unexpected label, expecting IDENT or __loc__ (Unix shell quoting issues?) at <top-level>, line 5:"
+	else
+		echo "gpu-label: ok"
+	fi
+	;;
 *"jq --version"*)
 	if [[ -n \${NO_JQ:-} ]]; then
 		echo "bash: line 1: jq: command not found"
 		echo "jq: "
-	else
+		echo "decnum: bash: line 1: jq: command not found"
+	elif [[ -n \${OLD_JQ:-} ]]; then
 		echo "jq: jq-1.6"
+		echo "decnum: jq: error: have_decnum/0 is not defined at <top-level>, line 1:"
+	elif [[ -n \${DECNUM:-} ]]; then
+		echo "jq: jq-1.8.2"
+		echo "decnum: true"
+	else
+		echo "jq: jq-1.8.2"
+		echo "decnum: false"
 	fi
 	if [[ -n \${NO_PYTHON:-} ]]; then
 		echo "python3: bash: line 1: python3: command not found"
@@ -71,6 +89,14 @@ case "\$*" in
 	[[ -n \${OTHER_COMMIT:-} ]] && c=0000000000000000000000000000000000000000
 	echo "commit file \$c"
 	echo "commit env \$c"
+	;;
+*"licenses/jq/COPYING"*)
+	if [[ -n \${NO_JQ_LICENCE:-} ]]; then
+		echo "sha256sum: /usr/share/licenses/jq/COPYING: No such file or directory"
+	else
+		echo "ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74  /usr/share/licenses/jq/COPYING"
+		echo "have oniguruma.COPYING"
+	fi
 	;;
 *"sha256sum"*)
 	s="${SHA}"
@@ -125,14 +151,18 @@ case_() {
 
 case_ "an image with everything" ""
 case_ "jq is missing" "tools/jq" NO_JQ=1
+case_ "jq is Rocky's 1.6" "tools/jq" OLD_JQ=1
+case_ "jq is built with decNumber" "tools/jq" DECNUM=1
 case_ "python3 is missing" "tools/python3" NO_PYTHON=1
 case_ "python3 is 3.9, older than the audit needs" "tools/python3" OLD_PYTHON=1
 case_ "run.sh is missing" "clustermax/tree" NO_RUN=1
 case_ "the tree is another commit" "clustermax/commit" OTHER_COMMIT=1
 case_ "the LICENSE differs" "licence/clustermax" OTHER_LICENCE=1
+case_ "jq's licence is missing" "licence/jq" NO_JQ_LICENCE=1
 case_ "the login's entrypoint is kept" "image/cmd" LOGIN_ENTRYPOINT=1
 case_ "the wrapper runs outside an allocation" "wrapper/refuses" NO_REFUSAL=1
 case_ "a denied auth probe breaks the collector's JSON" "harness/denied-auth" DENIED_AUTH_BREAKS=1
+case_ "the GPU label lookup does not compile" "harness/gpu-label" GPU_LABEL_BREAKS=1
 
 if ((fails != 0)); then
 	echo "$fails case(s) failed"

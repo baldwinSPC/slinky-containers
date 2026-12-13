@@ -73,7 +73,9 @@ target "clustermax_audit" {
     CLUSTERMAX_COMMIT = "6bb6d83a900a80bde09ff7dd24b45016eda05397"
     CLUSTERMAX_LICENSE_SHA256 = "68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc"
   }
+  # jq 1.8.2, built from source without decNumber, adds MIT, BSD-2-Clause and
+  # BSD-3-Clause (NOTICE-GPU.md, jq).
   labels = merge(_fork_labels, {
-    "org.opencontainers.image.licenses" = "GPL-2.0-or-later WITH openssl-exception AND Apache-2.0"
+    "org.opencontainers.image.licenses" = "GPL-2.0-or-later WITH openssl-exception AND Apache-2.0 AND MIT AND BSD-2-Clause AND BSD-3-Clause"
   })
 }

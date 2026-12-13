@@ -60,6 +60,10 @@ env:
   # 1492ac5e, whose Kubernetes collector writes a denied auth probe's answer
   # twice into its JSON.
   CONTROL_CLUSTERMAX_AUDIT: ghcr.io/baldwinspc/slinky-containers/clustermax_audit@sha256:7ece97d44d7824e6eab1181a0957a3f9802e47faa1089816adeabba6325a5025
+  # clustermax_audit from release gpu-26.05.4-rockylinux9.35, ClusterMAX
+  # 6bb6d83a on Rocky Linux 9's jq 1.6, which cannot compile the collector's GPU
+  # label lookup.
+  CONTROL_CLUSTERMAX_AUDIT_JQ16: ghcr.io/baldwinspc/slinky-containers/clustermax_audit@sha256:aabe0e8bafe6c0826c3c52e39ac721abbdfbedd87a0b58a10ab845a54aff6fcb
   # The 26.05-ubuntu26.04 login the Slurm cluster pinned before login_gpu_pyxis:
   # login_gpu_pyxis must carry every plugin it carries.
   STOCK_LOGIN: ghcr.io/slinkyproject/login@sha256:9578f6773891a9eee75395c60c7f5acad1385ceb6e715c8c76f606ccfd89968d
@@ -218,8 +222,9 @@ jobs:
           [[ $passed == "version/slurmctld " ]]
           grep -qE '^executed=11 planned=11 passed=1 failed=10$' <<<"$out"
 
-      # Every check but the denied auth probe holds for the image built at
-      # ClusterMAX 1492ac5e; that one must fail there.
+      # The image built at ClusterMAX 1492ac5e has Rocky Linux 9's jq 1.6 and
+      # no jq licence of its own, and its collector breaks on a denied auth
+      # probe and on the GPU label lookup. Those four checks must fail there.
       - name: Control, clustermax_audit at ClusterMAX 1492ac5e
         run: |
           out="$(hack/gpu/test-clustermax.sh --image "${CONTROL_CLUSTERMAX_AUDIT}" --platform '${{ matrix.platform }}' \
@@ -228,8 +233,23 @@ jobs:
           echo "$out"
           failed="$(sed -n 's/^FAIL \([^:]*\):.*/\1/p' <<<"$out" | tr '\n' ' ')"
           echo "failed: [${failed}]"
-          [[ $failed == "harness/denied-auth " ]]
-          grep -qE '^executed=8 planned=8 passed=7 failed=1$' <<<"$out"
+          [[ $failed == "tools/jq licence/jq harness/denied-auth harness/gpu-label " ]]
+          grep -qE '^executed=10 planned=10 passed=6 failed=4$' <<<"$out"
+
+      # The image built at ClusterMAX 6bb6d83a on jq 1.6 parses a denied auth
+      # probe, but its jq cannot compile the GPU label lookup. The jq checks and
+      # the GPU label lookup must fail there.
+      - name: Control, clustermax_audit at ClusterMAX 6bb6d83a on jq 1.6
+        run: |
+          out="$(hack/gpu/test-clustermax.sh --image "${CONTROL_CLUSTERMAX_AUDIT_JQ16}" --platform '${{ matrix.platform }}' \
+            --commit 6bb6d83a900a80bde09ff7dd24b45016eda05397 \
+            --licence-sha256 68aee1a6de2e8cf7b47c6e937709e049704efd2d4dd3671c4f037562d7f313dc || true)"
+          echo "$out"
+          failed="$(sed -n 's/^FAIL \([^:]*\):.*/\1/p' <<<"$out" | tr '\n' ' ')"
+          echo "failed: [${failed}]"
+          [[ $failed == "tools/jq licence/jq harness/gpu-label " ]]
+          grep -qE '^executed=10 planned=10 passed=7 failed=3$' <<<"$out"
+          grep -qF 'unexpected label, expecting IDENT or __loc__' <<<"$out"
 
       - name: SBOM
         run: |
