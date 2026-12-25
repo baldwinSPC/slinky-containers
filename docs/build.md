@@ -179,13 +179,16 @@ docker bake $BAKE_IMPORTS --builder multiarch multiarch
 
 The published `slurmd` images carry the `gpu/nvidia` autodetect plugin, which
 needs no library, and not `gpu/nvml` or `gpu/rsmi`. The `gpu` group builds
-`slurmd_gpu` and `slurmd_gpu_pyxis` with those two, so that `gres.conf` can use
-`AutoDetect=nvml` and `AutoDetect=rsmi`. Only the `rockylinux9` flavor of 26.05
-defines the `slurmd-gpu` stage.
+`slurmd_gpu` and `slurmd_gpu_pyxis` (`slurmd-gpu` stage) with those two, so
+that `gres.conf` can use `AutoDetect=nvml` and `AutoDetect=rsmi`. The
+`26.05/rockylinux9` flavor also defines `login_gpu_pyxis` (`login-gpu` stage)
+and `clustermax_audit` (`Dockerfile.clustermax`), and `gpu-multiarch` builds
+all four targets for multi-arch. Only the `rockylinux9` flavor of 26.05 defines
+these stages.
 
 ```sh
 cd ./schedmd/slurm/
-export BAKE_IMPORTS="--file ./docker-bake.hcl --file ./26.05/rockylinux9/slurm.hcl"
+export BAKE_IMPORTS="--file ./docker-bake.hcl --file ./26.05/rockylinux9/slurm.hcl --file ./26.05/rockylinux9/gpu.hcl"
 docker bake $BAKE_IMPORTS gpu --print
 docker bake $BAKE_IMPORTS gpu
 ```

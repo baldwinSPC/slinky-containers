@@ -57,13 +57,13 @@ Each licence was read at the version pinned here.
 
 | Component                           | Version                                                   | Licence                                                                                                                                             | In                       |
 | ----------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| ROCm SMI (`rocm-smi-lib`)           | 7.8.0.70204, ROCm 7.2.4                                   | MIT. The package's `LICENSE.md` and `LICENSE.md` at `ROCm/rocm_smi_lib` tag `rocm-7.2.4` are identical; the RPM header's licence tag says NCSA      | both images, linux/amd64 |
-| `rocm-core`                         | 7.2.4.70204                                               | MIT (`LICENSE.md` in the package)                                                                                                                   | both images, linux/amd64 |
-| enroot, enroot+caps                 | 4.2.1                                                     | Apache-2.0 (`LICENSE` at `NVIDIA/enroot` tag `v4.2.1`). The same file notes that enroot bundles makeself (GPL-2.0), installed as `enroot-makeself`  | both pyxis images        |
-| pyxis                               | 0.24.0                                                    | Apache-2.0 (`LICENSE` at `NVIDIA/pyxis` tag `v0.24.0`)                                                                                              | both pyxis images        |
-| nvidia-container-toolkit, -base     | 1.20.1                                                    | Apache-2.0 (`LICENSE` at `NVIDIA/nvidia-container-toolkit` tag `v1.20.1`)                                                                           | both pyxis images        |
-| libnvidia-container1, -tools        | 1.20.1, built from `NVIDIA/libnvidia-container` `v1.20.0` | Apache-2.0 (`LICENSE`). Its `NOTICE` adds the LGPL-3.0-or-later terms of elfutils `libelf`, which this build links                                  | both pyxis images        |
-| NCCL (`libnccl`)                    | 2.32.3-1+cuda12.9                                         | Apache-2.0, with parts under BSD-3-Clause. See below                                                                                                | all three images         |
+| ROCm SMI (`rocm-smi-lib`)           | 7.8.0.70204, ROCm 7.2.4                                   | MIT. The package's `LICENSE.md` and `LICENSE.md` at `ROCm/rocm_smi_lib` tag `rocm-7.2.4` are identical; the RPM header's licence tag says NCSA      | both slurmd images, linux/amd64 |
+| `rocm-core`                         | 7.2.4.70204                                               | MIT (`LICENSE.md` in the package)                                                                                                                   | both slurmd images, linux/amd64 |
+| enroot, enroot+caps                 | 4.2.1                                                     | Apache-2.0 (`LICENSE` at `NVIDIA/enroot` tag `v4.2.1`). The same file notes that enroot bundles makeself (GPL-2.0), installed as `enroot-makeself`  | `slurmd_gpu_pyxis`, `login_gpu_pyxis`, `clustermax_audit` |
+| pyxis                               | 0.24.0                                                    | Apache-2.0 (`LICENSE` at `NVIDIA/pyxis` tag `v0.24.0`)                                                                                              | `slurmd_gpu_pyxis`, `login_gpu_pyxis`, `clustermax_audit` |
+| nvidia-container-toolkit, -base     | 1.20.1                                                    | Apache-2.0 (`LICENSE` at `NVIDIA/nvidia-container-toolkit` tag `v1.20.1`)                                                                           | `slurmd_gpu_pyxis`, `login_gpu_pyxis`, `clustermax_audit` |
+| libnvidia-container1, -tools        | 1.20.1, built from `NVIDIA/libnvidia-container` `v1.20.0` | Apache-2.0 (`LICENSE`). Its `NOTICE` adds the LGPL-3.0-or-later terms of elfutils `libelf`, which this build links                                  | `slurmd_gpu_pyxis`, `login_gpu_pyxis`, `clustermax_audit` |
+| NCCL (`libnccl`)                    | 2.32.3-1+cuda12.9                                         | Apache-2.0, with parts under BSD-3-Clause. See below                                                                                                | all four images |
 | LBNL Node Health Check (`lbnl-nhc`) | 1.4.3, commit `d534d41d`                                  | BSD-3-Clause under the Regents of the University of California (LBNL) and Michael Jennings, plus LBNL's "Enhancements" grant-back clause. See below | both slurmd images       |
 
 **NCCL.** The `libnccl` RPM comes from NVIDIA's CUDA repository for RHEL 9, the
@@ -244,7 +244,7 @@ is in the source repositories of Rocky Linux
 - The enroot, pyxis and nvidia-container-toolkit versions are pinned, and the
   downloads are checked against `pyxis-checksums/SHA256SUMS`. Upstream resolves
   the latest release at build time.
-- NCCL is in all three images, and `login_gpu_pyxis` has the `nccl` modulefile.
-  Upstream's images have neither.
+- NCCL is in all four images, and `login_gpu_pyxis` (and `clustermax_audit`,
+  built from it) have the `nccl` modulefile. Upstream's images have neither.
 - `clustermax_audit` has no counterpart upstream.
 - NHC is in `slurmd_gpu` and `slurmd_gpu_pyxis`. Upstream's images have none.
